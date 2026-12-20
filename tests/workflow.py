@@ -160,6 +160,8 @@ def gh(state, arguments):
     try:
         answer = github(state, method or ("POST" if fields else "GET"), path, fields)
     except NotFound:
+        if not silent:
+            print('{"message":"Not Found","status":"404"}')  # the real one puts this where the answer would be
         sys.exit("gh: Not Found (HTTP 404)")
     if silent:
         return

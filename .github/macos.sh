@@ -20,7 +20,9 @@ case $position in
     ;;
 esac
 
-if macos=$(gh api "repos/$REPO/git/ref/heads/macos" --jq .object.sha 2>/dev/null); then
+if ! macos=$(gh api "repos/$REPO/git/ref/heads/macos" --jq .object.sha 2>/dev/null); then
+  macos= # gh prints the error as if it were the answer
+else
   position=$(compare "$macos" "$BASE")
   case $position in
     identical | behind)

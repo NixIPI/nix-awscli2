@@ -89,8 +89,10 @@ if [ "$TARGET" = latest ] && [ "$tree" = "$latest_tree" ]; then
 fi
 
 # The last try's commit, if it's the same
-sha=$(gh api "repos/$REPO/commits/$branch" \
-  --jq "select(.commit.tree.sha == \"$tree\" and [.parents[].sha] == $parents) | .sha" 2>/dev/null || true)
+if ! sha=$(gh api "repos/$REPO/commits/$branch" \
+  --jq "select(.commit.tree.sha == \"$tree\" and [.parents[].sha] == $parents) | .sha" 2>/dev/null); then
+  sha= # gh prints the error as if it were the answer
+fi
 if [ -z "$sha" ]; then
   sha=$(commit "$TITLE" "$tree")
   if ! gh api --silent -X PATCH "repos/$REPO/git/refs/heads/$branch" -f sha="$sha" -F force=true 2>/dev/null; then
