@@ -51,5 +51,7 @@ jobs:
           ref: ${{ needs.reads.outputs.base }}
       # ok: writers-run-nothing-else
       - run: ./.github/land.sh
+      # ok: writers-run-nothing-else
+      - run: ./.github/macos.sh
       # ruleid: writers-run-nothing-else
       - run: ./update.sh

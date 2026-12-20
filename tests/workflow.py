@@ -118,6 +118,15 @@ def github(state, method, path, fields):
         if refs.get(ref, ref) not in commits:
             raise NotFound
         return trees[commits[refs.get(ref, ref)]["tree"]][match[1]][1]
+    if match := re.fullmatch(r"compare/(.*)\.\.\.(.*)", path):
+        base, head = (refs.get(name, name) for name in match.groups())
+        ahead, behind = base in ancestors(commits, head), head in ancestors(commits, base)
+        return {"status": {(1, 1): "identical", (1, 0): "ahead", (0, 1): "behind"}.get((ahead, behind), "diverged")}
+    if match := re.fullmatch(r"actions/workflows/(.*)/dispatches", path):
+        if not state["dispatches"]:
+            raise NotFound
+        state["started"].append([match[1], fields["ref"]])
+        return {}
     if path.startswith("actions/workflows/update.yml/runs"):
         return {"workflow_runs": state["runs"]}
     if match := re.fullmatch(r"actions/runs/(\d+)/jobs", path):
@@ -210,6 +219,8 @@ class Repository:
             "runs": [],
             "jobs": {},
             "nixpkgs": "ahead",
+            "dispatches": True,
+            "started": [],
             # How many hours ago AWS signed each release, or None
             "releases": {release(self.pins)[0]: 1000, **(releases or {})},
             "tagged": 1,
@@ -221,7 +232,7 @@ class Repository:
         path.write_text(f"#!{shutil.which('bash')}\n{text}\n")
         path.chmod(0o755)
 
-    def run(self, script, **variables):
+    def run(self, script, *arguments, **variables):
         state, output = self.directory / "state.json", self.directory / "output"
         state.write_text(json.dumps(self.state))
         output.write_text("")
@@ -238,7 +249,7 @@ class Repository:
         files = self.state["trees"][self.state["commits"][environment["BASE"]]["tree"]]
         for name in ("pins.nix", "flake.lock"):
             (self.directory / "repository" / name).write_text(files[name][1])
-        command = ["bash", f".github/{script}.sh"]
+        command = ["bash", f".github/{script}.sh", *arguments]
         result = subprocess.run(
             command, cwd=self.directory / "repository", env=environment, capture_output=True, text=True
         )
@@ -401,6 +412,7 @@ def test_updates(new):
     check("without losing what it had", code == 0 and before in ancestors(state["commits"], outputs["sha"]))
     check("its pull request is merged", state["pulls"]["1"]["merged"])
     check("its status is on the commit", state["statuses"] == {outputs["sha"]: "success"})
+    check("the macos workflow has nothing to do with latest", state["started"] == [])
     check("then there's nothing to do", repository.look() == (None, None))
     code, outputs, log = repository.propose()
     check("proposing it once more does nothing", code == 0 and not outputs and len(state["pulls"]) == 1, log)
@@ -412,6 +424,7 @@ def test_updates(new):
     state = repository.state
     check("main moves to a commit of its own", code == 0 and state["refs"]["main"] == outputs["sha"], log)
     check("which leaves out latest's history", state["commits"][outputs["sha"]]["parents"] == [BASE])
+    check("and starts the macos workflow", state["started"] == [["macos.yml", "main"]])
     _, _, log = repository.run("look", WANTED="", BASE=outputs["sha"])
     check("and latest has nothing to catch up with", "Nothing to update" in log, log)
 
@@ -451,6 +464,45 @@ def test_updates(new):
     landed, _, more = repository.land(outputs, target="nixpkgs")
     check("a nixpkgs update lands on main", (code, landed) == (0, 0), log + more)
     check("with only its own change", repository.state["refs"] == {"main": outputs["sha"], "latest": BASE})
+
+    repository = new({first: 100})
+    _, outputs, _ = repository.propose("awscli2")
+    repository.state["dispatches"] = False
+    code, _, log = repository.land(outputs, target="awscli2")
+    moved = repository.state["refs"]["main"] == outputs["sha"]
+    check("main doesn't wait for the macos workflow to start", code == 0 and moved and "didn't start" in log, log)
+
+
+def test_macos(new):
+    def run(repository, *arguments, sha=BASE):
+        code, outputs, log = repository.run("macos", *arguments, BASE=sha)
+        return code, outputs, repository.state["refs"].get("macos"), log
+
+    repository = new()
+    code, outputs, macos, log = run(repository, "due")
+    check("macos is due if there's none", (code, outputs, macos) == (0, {"due": "true"}, None), log)
+    check("and is made from main's commit", run(repository)[2] == BASE)
+    code, outputs, _, log = run(repository, "due")
+    check("the same commit isn't tested twice", code == 0 and not outputs and "already has" in log, log)
+
+    newer = repository.commit("main", **{"package.nix": "a newer package"})
+    check("a newer commit is due", run(repository, "due", sha=newer)[1] == {"due": "true"})
+    newest = repository.commit("main", parents=[newer], **{"package.nix": "the newest package"})
+    check("macos moves to it, even if main has moved on", run(repository, sha=newer)[2] == newer)
+    check("and to the newest after that", run(repository, sha=newest)[2] == newest)
+    code, outputs, macos, _ = run(repository, sha=newer)
+    check("it never goes back", code == 0 and macos == newest and not run(repository, "due", sha=newer)[1])
+
+    stranger = repository.commit("somebody's", **{"package.nix": "evil"})
+    for arguments in ([], ["due"]):
+        code, outputs, macos, log = run(repository, *arguments, sha=stranger)
+        refused = code != 0 and not outputs and macos == newest and "isn't on main" in log
+        check(f"refused: a commit that isn't on main {' '.join(arguments)}".strip(), refused, log)
+    repository = new()
+    changed = repository.commit("macos", **{"package.nix": "somebody's change"})
+    newer = repository.commit("main", **{"package.nix": "a newer package"})
+    code, _, macos, log = run(repository, sha=newer)
+    check("macos is never rewritten", code != 0 and macos == changed and "not a fast forward" in log, log)
 
 
 def test_attacks(new):
@@ -533,5 +585,5 @@ if sys.argv[1] in ("gh", "curl", "git"):
     state_file.write_text(json.dumps(state))
 else:
     source = Path(sys.argv[1])
-    for test in (test_wait, test_look, test_updates, test_attacks):
+    for test in (test_wait, test_look, test_updates, test_macos, test_attacks):
         test(lambda *arguments, **options: Repository(source, *arguments, **options))

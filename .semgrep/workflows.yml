@@ -35,7 +35,7 @@ rules:
               - pattern: "run: $RUN"
               - metavariable-regex:
                   metavariable: $RUN
-                  regex: ^(?!\./\.github/(propose|land)\.sh$)
+                  regex: ^(?!\./\.github/(propose|land|macos)\.sh$)
 
   - id: writers-run-their-own-commit
     languages: [yaml]

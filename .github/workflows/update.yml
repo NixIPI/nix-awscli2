@@ -101,6 +101,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: write # to start macos.yml
       contents: write
       pull-requests: read
       statuses: write

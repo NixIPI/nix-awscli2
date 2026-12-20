@@ -38,9 +38,10 @@ change to it as a change to something critical.
 - `.semgrep/`: `upstream.yml` has the rules for new AWS CLI releases. The others
   hold this repository's own invariants. Each has a file of test cases, and
   `run.sh` runs them all.
-- `.github/`: `check.yml` is every check, on x86_64 Linux, aarch64 Linux and
-  aarch64 macOS. `update.yml` updates the repository, through the scripts next
-  to `workflows/`.
+- `.github/`: `check.yml` is every check, on x86_64 and aarch64 Linux, or on
+  aarch64 macOS when `macos.yml` calls it. `update.yml` updates the repository
+  and `macos.yml` moves the `macos` branch, through the scripts next to
+  `workflows/`.
 - `ci.sh`: runs the steps of every job in `.github/workflows/check.yml` on this
   machine and ends with a summary for pull requests.
 
@@ -50,8 +51,8 @@ same commit.
 ## Self-updating
 
 The repository updates itself, and a person steps in only for a breaking change
-the updater can't follow, or for a release that `review` stopped. There are two
-branches:
+the updater can't follow, or for a release that `review` stopped. There are
+three branches:
 
 - `main` is where people work. It takes a release once AWS signed it 72 hours
   ago, unless AWS replaced it within 12.
@@ -59,6 +60,10 @@ branches:
   in `pins.nix`. Never work on it: its next update puts everything else back to
   what's on `main`. Each of its commits merges `main` into it, so it only ever
   moves forward, and a `flake.lock` that names an old commit keeps working.
+- `macos` is the newest commit of `main` that passed on macOS. It has no commits
+  of its own, so never work on it either. A Mac takes much longer than Linux and
+  only adds tests of the package there, not protection, so `main` and `latest`
+  never wait for it.
 
 `update.yml` runs every 15 minutes, and every job runs the scripts of the commit
 on `main` that started it:
@@ -86,7 +91,12 @@ on `main` that started it:
 5. `land` checks the commit and its age once more and fast-forwards the branch
    to it. Never replace that with a merge or a squash: they'd make a commit
    nothing tested, with other authorship. If `main` moved during the checks, the
-   next run starts over.
+   next run starts over. After moving `main`, it starts `macos.yml` itself,
+   since a push with `GITHUB_TOKEN` doesn't start any workflow.
+
+`macos.yml` runs on every push to `main`, when `land` starts it, and once a day
+for a commit that was missed or that failed. It's a workflow of its own because
+`update.yml` does nothing while an earlier run of it is still working.
 
 A failed check leaves the pull request open and the run red. The second try is
 enough when the failure was the network's.

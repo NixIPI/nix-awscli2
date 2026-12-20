@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jaxxen
+
+name: macos
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # land.sh uses this, since what GitHub's own token pushes starts nothing
+  schedule:
+    - cron: '43 22 * * *' # every day, for a commit that was missed or that failed
+permissions: {}
+concurrency: # one at a time, where only the newest commit waits
+  group: macos
+env: # every job runs the scripts of the commit that started this run
+  BASE: ${{ github.sha }}
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      due: ${{ steps.look.outputs.due }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2 (Jan 2026)
+        with:
+          persist-credentials: false
+      - name: look whether macos already has this commit
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: ./.github/macos.sh due
+  check:
+    needs: look
+    if: needs.look.outputs.due != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/check.yml # zizmor: ignore[self-repository] actionlint rejects the new syntax
+    with:
+      ref: ${{ github.sha }}
+      macos: true
+  move:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2 (Jan 2026)
+        with:
+          persist-credentials: false
+      - name: move macos to this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: ./.github/macos.sh

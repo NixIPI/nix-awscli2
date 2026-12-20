@@ -54,6 +54,10 @@ gh api -H "Accept: application/vnd.github.raw" "repos/$REPO/contents/$path?ref=$
 
 gh api --silent -X PATCH "repos/$REPO/git/refs/heads/$onto" -f sha="$SHA" -F force=false
 echo "$onto is at $SHA."
+if [ "$onto" = main ] \
+  && ! gh api --silent "repos/$REPO/actions/workflows/macos.yml/dispatches" -f ref=main; then
+  echo "::warning::The macos workflow didn't start. It tests this commit on its next daily run."
+fi
 for _ in {1..24}; do
   merged=$(gh api "repos/$REPO/pulls/$PR" --jq .merged)
   if [ "$merged" = true ]; then

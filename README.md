@@ -10,7 +10,8 @@
 and new commands and services only reach it when it catches up. This flake's overlay replaces
 `awscli2` with a current release, built from source and checked against the installer that AWS
 signs. The repository updates itself with nobody involved: `latest` gets a release as soon as it
-passes the tests, and `main` gets it three days after AWS signed it.
+passes the tests, and `main` gets it three days after AWS signed it. On a Mac, use `macos`, which
+follows `main` once it passes there too.
 
 ---
 
@@ -67,15 +68,18 @@ nix run github:jaxxen-dev/nix-awscli2 -- --version
 
 ### Which branch
 
-| Branch | Gets a release | URL |
-| --- | --- | --- |
-| `main` | 72 hours after AWS signed it | `github:jaxxen-dev/nix-awscli2` |
-| `latest` | as soon as it passes the checks | `github:jaxxen-dev/nix-awscli2/latest` |
+| Branch | Gets a release | Tested on | URL |
+| --- | --- | --- | --- |
+| `main` | 72 hours after AWS signed it | Linux | `github:jaxxen-dev/nix-awscli2` |
+| `latest` | as soon as it passes the checks | Linux | `github:jaxxen-dev/nix-awscli2/latest` |
+| `macos` | once `main` has it and it passes on macOS | Linux and macOS | `github:jaxxen-dev/nix-awscli2/macos` |
 
-Both pass the same checks. The wait is for what those can't see: most attacks on open source
-packages are found by others within days[^wait]. Since AWS often releases on a Friday, 72 hours is
-also what it takes for every release to go through a whole working day first. Use `latest` if you
-need new commands the day they come out.
+`main` and `latest` pass the same checks. The wait is for what those can't see: most attacks on open
+source packages are found by others within days[^wait]. Since AWS often releases on a Friday, 72
+hours is also what it takes for every release to go through a whole working day first. Use `latest`
+if you need new commands the day they come out.
+
+The other two branches have the package for macOS as well, but nothing has tested it there yet.
 
 ---
 
@@ -97,7 +101,8 @@ need new commands the day they come out.
 
 ### Updates
 
-The [update workflow](.github/workflows/update.yml) looks for something to update every 15 minutes:
+The [update workflow](.github/workflows/update.yml) is scheduled every 15 minutes, though GitHub can
+start it hours late, and looks for something to update:
 
 - `latest` is always `main` with the newest release that AWS has signed.
 - `main` takes the newest release that AWS signed at least 72 hours ago, and skips one that AWS
@@ -106,15 +111,19 @@ The [update workflow](.github/workflows/update.yml) looks for something to updat
 Every update goes the same way:
 
 1. `update.sh` writes the new pins, and `github-actions[bot]` opens a pull request with them.
-2. The [check workflow](.github/workflows/check.yml) tests that commit on x86_64 Linux, aarch64
-   Linux and aarch64 macOS.
+2. The [check workflow](.github/workflows/check.yml) tests that commit on x86_64 and aarch64 Linux.
 3. If everything passes, the branch moves forward to that same commit. If anything fails, the pull
    request stays open, and the same update is tried again, at most twice a day.
 
 When a release's turn comes on `main`, everything is looked up, downloaded and checked again. So one
 that AWS has withdrawn by then, or that needs a library PyPI has removed or quarantined, never gets
-there. `latest` goes back to the newest release that AWS still offers. Neither branch is ever
-rewritten, so the commit in your `flake.lock` stays available.
+there. `latest` goes back to the newest release that AWS still offers.
+
+Whenever `main` moves, the [macos workflow](.github/workflows/macos.yml) tests it on aarch64 macOS,
+and moves `macos` to the same commit if everything passes. If something fails, `macos` stays at the
+last commit that worked, and the test is repeated once a day. Linux never waits for it.
+
+No branch is ever rewritten, so the commit in your `flake.lock` stays available.
 
 ---
 
