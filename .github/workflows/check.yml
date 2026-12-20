@@ -35,11 +35,14 @@ jobs:
       - name: flake check (package + tests + supply chain + lint)
         run: nix flake check -L --max-jobs 1 --keep-going
       - name: reproducible (every download and build again)
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: ./tests/reproducible.sh
       - name: secrets in the git history (gitleaks)
+        if: ${{ !cancelled() }}
         run: nix run --inputs-from . nixpkgs#gitleaks -- git --redact --no-banner .
       - name: commands (build + run + shell + develop + fmt + profile + readme)
+        if: ${{ !cancelled() }}
         run: ./tests/commands.sh
       - name: update script
+        if: ${{ !cancelled() }}
         run: ./tests/update.sh

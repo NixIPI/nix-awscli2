@@ -34,6 +34,14 @@ let
       __darwinAllowLocalNetworking = true;
     } "export HOME=$TMPDIR\n${builtins.readFile script}\ntouch $out";
 
+  # Upstream's leak tests ask ps how much memory a process uses, which nixpkgs' for macOS isn't allowed to say
+  memoryPs = pkgs.writeShellScriptBin "ps" ''
+    [ "$1 $3 $4" = "-p -o rss" ] || exec ${pkgs.unixtools.ps}/bin/ps "$@"
+    exec ${(python3.withPackages (packages: [ packages.psutil ])).interpreter} -c '
+    import psutil, sys
+    print("RSS", psutil.Process(int(sys.argv[1])).memory_info().rss // 1024, sep="\n")' "$2"
+  '';
+
   # Runs upstream's tests on a copy of the installed package, with the modules it leaves out that they need
   upstreamTests =
     name: tools: command:
@@ -42,7 +50,7 @@ let
         nativeBuildInputs = [
           awscli2
           (testTools.python tools)
-          pkgs.unixtools.ps
+          (if hostPlatform.isDarwin then memoryPs else pkgs.unixtools.ps)
         ];
         __darwinAllowLocalNetworking = true;
       }
