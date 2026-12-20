@@ -1,0 +1,319 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jaxxen
+
+rules:
+  - id: runs-generated-code
+    languages: [python]
+    severity: ERROR
+    message: Runs code that isn't in the source, which is how a payload hides from a reader.
+    pattern-either:
+      - pattern: exec(...)
+      - pattern: eval(...)
+      - pattern: compile($SOURCE, $NAME, "exec", ...)
+      - pattern: compile($SOURCE, $NAME, "eval", ...)
+      - pattern: compile($SOURCE, $NAME, "single", ...)
+      - pattern: marshal.load(...)
+      - pattern: marshal.loads(...)
+      - pattern: types.CodeType(...)
+      - pattern: types.FunctionType(...)
+      - pattern: runpy.$RUN(...)
+      - pattern: code.interact(...)
+      - pattern: code.InteractiveInterpreter(...)
+      - pattern: importlib.util.spec_from_file_location(...)
+      - pattern: importlib.util.spec_from_loader(...)
+      - pattern: importlib.util.module_from_spec(...)
+      - pattern: importlib.machinery.$LOADER(...)
+
+  - id: unpickles
+    languages: [python]
+    severity: ERROR
+    message: Unpickling runs whatever code the data asks for.
+    pattern-either:
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)
+      - pattern: pickle.Unpickler(...)
+      - pattern: shelve.open(...)
+
+  - id: computes-an-import
+    languages: [python]
+    severity: ERROR
+    message: Imports a module whose name isn't in the source.
+    patterns:
+      - pattern-either:
+          - pattern: __import__($NAME, ...)
+          - pattern: importlib.import_module($NAME, ...)
+      - pattern-not: __import__("...", ...)
+      - pattern-not: importlib.import_module("...", ...)
+
+  - id: reaches-for-builtins
+    languages: [python]
+    severity: ERROR
+    message: Looks a function up in a way that keeps its name out of sight.
+    pattern-either:
+      - pattern: getattr(builtins, ...)
+      - pattern: getattr(__builtins__, ...)
+      - pattern: builtins.__dict__
+      - pattern: __builtins__[...]
+      - pattern: globals()[$NAME]
+      - pattern: globals()[$NAME](...)
+
+  - id: hides-a-name
+    languages: [python]
+    severity: ERROR
+    message: Puts a function's name together from pieces, so that searching for it finds nothing.
+    pattern-either:
+      - pattern: getattr($MODULE, $A + $B, ...)
+      - pattern: getattr($MODULE, "...".join(...), ...)
+      - pattern: getattr($MODULE, $NAME[::-1], ...)
+      - pattern: getattr($MODULE, f"...", ...)
+
+  - id: loads-native-code
+    languages: [python]
+    severity: ERROR
+    message: Calls native code, which Python's own hooks and these rules can't see into.
+    pattern-either:
+      - pattern: ctypes.CDLL(...)
+      - pattern: ctypes.PyDLL(...)
+      - pattern: ctypes.cdll.$LIBRARY
+      - pattern: ctypes.pythonapi
+      - pattern: ctypes.util.find_library(...)
+      - pattern: cffi.FFI(...)
+      - pattern: mmap.mmap(...)
+
+  - id: runs-a-shell
+    languages: [python]
+    severity: ERROR
+    message: Runs a command line through a shell.
+    pattern-either:
+      - pattern: $RUN(..., shell=True, ...)
+      - pattern: os.system(...)
+      - pattern: os.popen(...)
+      - pattern: subprocess.getoutput(...)
+      - pattern: subprocess.getstatusoutput(...)
+      - pattern: asyncio.create_subprocess_shell(...)
+      - pattern: pty.$SPAWN(...)
+
+  - id: runs-an-interpreter
+    languages: [python]
+    severity: ERROR
+    message: Hands code or an address to another program that runs or fetches it.
+    patterns:
+      - pattern-either:
+          - pattern: subprocess.$RUN(["$PROGRAM", "$FLAG", ...], ...)
+          - pattern: $COMMAND = ["$PROGRAM", "$FLAG", ...]
+      - metavariable-regex:
+          metavariable: $PROGRAM
+          regex: ^(.*/)?(sh|bash|dash|zsh|fish|cmd|cmd\.exe|powershell|powershell\.exe|pwsh|osascript|python[0-9.]*|perl|ruby|node|curl|wget|nc|ncat|socat)$
+      - metavariable-regex:
+          metavariable: $FLAG
+          regex: ^(-.*|/c)$
+
+  - id: replaces-the-process
+    languages: [python]
+    severity: ERROR
+    message: Forks, or turns into another program.
+    patterns:
+      - pattern: os.$RUN(...)
+      - metavariable-regex:
+          metavariable: $RUN
+          regex: ^(exec[lv]p?e?|spawn[lv]p?e?|posix_spawnp?|fork|forkpty)$
+
+  - id: unpacks-data
+    languages: [python]
+    severity: ERROR
+    message: Unpacks data from a literal or a compressed blob. XZ's backdoor was unpacked from a test file.
+    pattern-either:
+      - pattern: base64.b16decode("...", ...)
+      - pattern: base64.b32decode("...", ...)
+      - pattern: base64.b64decode("...", ...)
+      - pattern: base64.b85decode("...", ...)
+      - pattern: base64.a85decode("...", ...)
+      - pattern: base64.decodebytes("...", ...)
+      - pattern: base64.urlsafe_b64decode("...", ...)
+      - pattern: binascii.unhexlify("...", ...)
+      - pattern: binascii.a2b_base64("...", ...)
+      - pattern: bytes.fromhex("...")
+      - pattern: codecs.decode("...", ...)
+      - pattern: zlib.decompress(...)
+      - pattern: zlib.decompressobj(...)
+      - pattern: lzma.$ANY(...)
+      - pattern: bz2.$ANY(...)
+
+  - id: spells-strings-with-numbers
+    languages: [python]
+    severity: ERROR
+    message: Builds a string out of character codes, which hides what it says.
+    pattern-either:
+      - pattern: '"...".join(chr($X) for $Y in $Z)'
+      - pattern: '"...".join([chr($X) for $Y in $Z])'
+      - pattern: '"...".join(map(chr, $X))'
+      - pattern: chr($A) + chr($B)
+      - patterns:
+          - pattern: bytes([$A, $B, $C, $D, ...])
+          - pattern-not-inside: hashlib.$ANY(...)
+
+  - id: opaque-blob
+    languages: [python]
+    severity: ERROR
+    message: A long string that nobody can read.
+    patterns:
+      - pattern: |
+          "$TEXT"
+      - metavariable-regex:
+          metavariable: $TEXT
+          regex: ^([A-Za-z0-9+/=_-]{160,}|(\\x[0-9a-fA-F]{2}){40,})$
+
+  - id: hidden-characters
+    languages: [regex]
+    severity: ERROR
+    message: Invisible or direction-changing characters, which make code read differently from how it runs.
+    pattern-regex: '[\x{00AD}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{FEFF}]'
+
+  - id: changes-the-interpreter
+    languages: [python]
+    severity: ERROR
+    message: Changes how Python itself imports, traces or looks up code.
+    pattern-either:
+      - pattern: sys.settrace(...)
+      - pattern: sys.setprofile(...)
+      - pattern: sys.addaudithook(...)
+      - pattern: sys.meta_path
+      - pattern: sys.path_hooks
+      - pattern: sys.modules[$NAME] = ...
+      - pattern: sys.modules.update(...)
+      - pattern: sys.path.insert(...)
+      - pattern: sys.path.append(...)
+      - pattern: builtins.$NAME = ...
+      - pattern: setattr(builtins, ...)
+      - pattern: gc.get_objects(...)
+      - pattern: gc.get_referrers(...)
+
+  - id: patches-crypto-or-network
+    languages: [python]
+    severity: ERROR
+    message: Replaces part of a module that keeps credentials or connections safe.
+    patterns:
+      - pattern-either:
+          - pattern: $MODULE.$NAME = ...
+          - pattern: setattr($MODULE, ...)
+      - metavariable-regex:
+          metavariable: $MODULE
+          regex: ^(ssl|socket|hashlib|hmac|secrets|http\.client|urllib3(\..*)?|awscrt(\..*)?)$
+
+  - id: skips-tls-verification
+    languages: [python]
+    severity: ERROR
+    message: Connects without checking who's on the other end.
+    pattern-either:
+      - pattern: ssl._create_unverified_context(...)
+      - pattern: $CONTEXT.verify_mode = ssl.CERT_NONE
+      - pattern: $CONTEXT.check_hostname = False
+      - pattern: $CALL(..., verify=False, ...)
+      - pattern: $CALL(..., cert_reqs=ssl.CERT_NONE, ...)
+      - pattern: $CALL(..., assert_hostname=False, ...)
+
+  - id: weakens-tls
+    languages: [python]
+    severity: ERROR
+    message: Allows older or weaker encryption.
+    pattern-either:
+      - pattern: $CONTEXT.set_ciphers(...)
+      - pattern: $CONTEXT.minimum_version = ...
+
+  - id: looks-up-a-host
+    languages: [python]
+    severity: ERROR
+    message: Looks up a name or sends a datagram by itself. Either can carry data out.
+    pattern-either:
+      - pattern: socket.getaddrinfo(...)
+      - pattern: socket.gethostbyname(...)
+      - pattern: socket.gethostbyname_ex(...)
+      - pattern: $SOCKET.sendto(...)
+
+  - id: reports-to-a-stranger
+    languages: [python]
+    severity: ERROR
+    message: Names a service that malware likes to send data to or fetch code from, or a bare IP address.
+    patterns:
+      - pattern: |
+          "$TEXT"
+      - metavariable-regex:
+          metavariable: $TEXT
+          regex: (?i).*(pastebin\.|hastebin|discord(app)?\.com|api\.telegram\.org|ngrok|webhook\.site|requestbin|transfer\.sh|file\.io|gist\.github|raw\.githubusercontent|\.onion\b|duckdns\.org|burpcollaborator|\boast\.|interact\.sh|https?://(?!(127|169\.254|0)\.)[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+).*
+
+  - id: collects-the-environment
+    languages: [python]
+    severity: ERROR
+    message: Turns every environment variable into text, secrets included.
+    pattern-either:
+      - pattern: json.dumps(dict(os.environ), ...)
+      - pattern: json.dumps(os.environ.copy(), ...)
+      - pattern: str(os.environ)
+      - pattern: repr(os.environ)
+
+  - id: runs-at-exit
+    languages: [python]
+    severity: ERROR
+    message: Runs once the command looks finished.
+    pattern: atexit.register(...)
+
+  - id: identifies-the-machine
+    languages: [python]
+    severity: ERROR
+    message: Finds out which machine or user it's running for, so that it can pick its targets.
+    pattern-either:
+      - pattern: socket.gethostname(...)
+      - pattern: socket.getfqdn(...)
+      - pattern: platform.node(...)
+      - pattern: getpass.getuser(...)
+      - pattern: os.getlogin(...)
+      - pattern: uuid.getnode(...)
+
+  - id: waits-for-a-date
+    languages: [python]
+    severity: ERROR
+    message: Behaves differently after a fixed date.
+    patterns:
+      - pattern-either:
+          - pattern: $NOW > $DATE
+          - pattern: $NOW >= $DATE
+          - pattern: $NOW < $DATE
+          - pattern: $NOW <= $DATE
+      - metavariable-regex:
+          metavariable: $DATE
+          regex: ^((datetime\.)?(datetime|date)\(\s*20\d\d\b|1[789]\d{8}(\d{3})?$)
+
+  - id: names-a-startup-file
+    languages: [python]
+    severity: ERROR
+    message: Names a file that makes code run again later, or inside other programs.
+    patterns:
+      - pattern: |
+          "$TEXT"
+      - metavariable-regex:
+          metavariable: $TEXT
+          regex: .*(\.bashrc|\.zshrc|\.bash_profile|\.zprofile|\.zshenv|\.profile\b|crontab|/etc/cron|systemd/user|/etc/systemd|LaunchAgents|LaunchDaemons|authorized_keys|LD_PRELOAD|LD_AUDIT|DYLD_INSERT|ld\.so\.preload|sitecustomize|usercustomize|PYTHONSTARTUP|\.pth\b).*
+
+  - id: names-other-credentials
+    languages: [python]
+    severity: ERROR
+    message: Names where other programs keep their secrets.
+    patterns:
+      - pattern: |
+          "$TEXT"
+      - metavariable-regex:
+          metavariable: $TEXT
+          regex: (?i).*(\.ssh/|id_rsa|id_ed25519|id_ecdsa|\.gnupg|\.netrc|\.pypirc|\.git-credentials|\.config/gcloud|\.azure/|login\.keychain|Login Data|cookies\.sqlite|/etc/shadow|wallet\.dat|1password|bitwarden).*
+
+  - id: makes-a-program
+    languages: [python]
+    severity: ERROR
+    message: Makes a file executable.
+    patterns:
+      - pattern-either:
+          - pattern: os.chmod($PATH, $MODE, ...)
+          - pattern: os.fchmod($FILE, $MODE)
+          - pattern: $PATH.chmod($MODE)
+      - metavariable-regex:
+          metavariable: $MODE
+          regex: .*(0o?[0-7]*[1357][0-7]{0,2}\b|S_IX|S_IRWX).*

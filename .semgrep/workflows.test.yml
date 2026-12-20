@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jaxxen
+
+on:
+  pull_request:
+  # ruleid: no-triggers-for-strangers
+  pull_request_target:
+  # ruleid: no-triggers-for-strangers
+  workflow_run:
+jobs:
+  reads:
+    permissions:
+      contents: read
+    steps:
+      # ok: only-known-actions
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      # ruleid: only-known-actions
+      - uses: actions/checkout@v6
+      # ruleid: only-known-actions
+      - uses: someone/something@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      # ok: writers-run-nothing-else
+      - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          # ok: writers-run-their-own-commit
+          ref: ${{ inputs.ref }}
+      # ok: writers-run-nothing-else
+      - run: nix flake check
+      # ruleid: checks-can-fail
+      - run: nix flake check || true
+      - run: nix flake check
+        # ruleid: checks-can-fail
+        continue-on-error: true
+      - run: ./script.sh
+        env:
+          # ruleid: no-secrets
+          TOKEN: ${{ secrets.PAT }}
+          # ok: no-secrets
+          GH_TOKEN: ${{ github.token }}
+  writes:
+    permissions:
+      contents: write
+    steps:
+      # ok: writers-run-nothing-else
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      # ruleid: writers-run-nothing-else
+      - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          # ruleid: writers-run-their-own-commit
+          ref: ${{ needs.reads.outputs.base }}
+      # ok: writers-run-nothing-else
+      - run: ./.github/land.sh
+      # ruleid: writers-run-nothing-else
+      - run: ./update.sh

@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jaxxen
+
+rules:
+  - id: only-known-actions
+    languages: [yaml]
+    severity: ERROR
+    message: Every action runs with its job's token. Only these two are trusted, at a pinned commit.
+    patterns:
+      - pattern: "uses: $ACTION"
+      - metavariable-regex:
+          metavariable: $ACTION
+          regex: ^(?!(actions/checkout|DeterminateSystems/nix-installer-action)@[0-9a-f]{40}$|\./\.github/workflows/check\.yml$)
+
+  - id: writers-run-nothing-else
+    languages: [yaml]
+    severity: ERROR
+    message: A job that can write runs the repository's own scripts and nothing else, least of all Nix.
+    patterns:
+      - pattern-inside: |
+          $JOB:
+            ...
+            permissions:
+              ...
+              contents: write
+              ...
+            ...
+      - pattern-either:
+          - patterns:
+              - pattern: "uses: $ACTION"
+              - metavariable-regex:
+                  metavariable: $ACTION
+                  regex: ^(?!actions/checkout@)
+          - patterns:
+              - pattern: "run: $RUN"
+              - metavariable-regex:
+                  metavariable: $RUN
+                  regex: ^(?!\./\.github/(propose|land)\.sh$)
+
+  - id: writers-run-their-own-commit
+    languages: [yaml]
+    severity: ERROR
+    message: The commit that a job checks out decides which scripts it runs, so another job can't be the one to pick it.
+    patterns:
+      - pattern-inside: |
+          $JOB:
+            ...
+            permissions:
+              ...
+              contents: write
+              ...
+            ...
+      - pattern: "ref: $REF"
+
+  - id: no-secrets
+    languages: [regex]
+    severity: ERROR
+    message: GitHub's built-in token is all the workflows need. A secret is something to steal.
+    pattern-regex: '\bsecrets\s*(\.|\[|:)'
+
+  - id: no-triggers-for-strangers
+    languages: [regex]
+    severity: ERROR
+    message: These events let somebody without access start a run that has it.
+    pattern-regex: '^\s*(pull_request_target|workflow_run|issue_comment|issues|discussion|discussion_comment|fork|watch|repository_dispatch)\s*:'
+
+  - id: checks-can-fail
+    languages: [regex]
+    severity: ERROR
+    message: A check that can't fail the run doesn't check anything.
+    pattern-regex: continue-on-error|\|\|\s*(true|:)\b|set \+e

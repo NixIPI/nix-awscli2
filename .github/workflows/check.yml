@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jaxxen
+
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+permissions: {}
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2 (Jan 2026)
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22 (Mar 2026)
+      - name: evaluate (every system)
+        run: nix flake check --all-systems --no-build
+      - name: flake check (package + tests + supply chain + lint)
+        run: nix flake check -L --max-jobs 1
+      - name: reproducible (every build again)
+        if: runner.os == 'Linux'
+        run: ./tests/reproducible.sh
+      - name: secrets in the git history (gitleaks)
+        run: nix run --inputs-from . nixpkgs#gitleaks -- git --redact --no-banner .
+      - name: commands (build + run + shell + develop + fmt + profile + readme)
+        run: ./tests/commands.sh
+      - name: update script
+        run: ./tests/update.sh

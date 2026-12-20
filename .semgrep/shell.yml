@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jaxxen
+
+rules:
+  - id: only-known-hosts
+    languages: [regex]
+    severity: ERROR
+    message: The scripts only talk to these hosts.
+    pattern-regex: \b(https?|ftp|git|ssh)(\+\w+)?://(?!(github\.com/(aws/aws-cli|awslabs/aws-crt-python|nixos/nixpkgs|NixOS/nixpkgs)\b|awscli\.amazonaws\.com/|pypi\.org/|files\\\.pythonhosted\\\.org/|localhost:))
+
+  - id: verified-downloads
+    languages: [regex]
+    severity: ERROR
+    message: Downloads without checking who sends it, or without noticing that it failed.
+    pattern-regex: \bwget\b|--insecure\b|(?<!#)\bcurl\s+(?!-[a-zA-Z]*f|-sSIL -o /dev/null -w )|\bcurl\s.*\s-[a-zA-Z]*k
+
+  - id: runs-nothing-it-downloads
+    languages: [regex]
+    severity: ERROR
+    message: Runs what another command printed.
+    pattern-regex: \|\s*(ba|da|k|z)?sh\b|(?<!nix )\beval\s+(?!"\$steps")|\bsource\s+<\(
+
+  - id: nix-keeps-its-guard-up
+    languages: [regex]
+    severity: ERROR
+    message: Turns off something that protects a build.
+    pattern-regex: --no-sandbox|sandbox\s+(false|relaxed)|--no-check-sigs|--accept-flake-config|--no-require-sigs|--impure(?! --raw --expr)
+
+  - id: only-the-workflow-writes-to-git
+    languages: [regex]
+    severity: ERROR
+    message: Only the workflow's scripts change the repository on GitHub, through its API.
+    pattern-regex: \bgit (commit|push|tag|merge|rebase|cherry-pick)\b|\bgh (pr|release|secret|auth|repo)\b

@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jaxxen
+
+name: update
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *' # every 15 minutes, away from GitHub's busiest times
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [latest, awscli2, nixpkgs]
+permissions: {}
+env: # every job runs the scripts of the commit on main that started this run
+  BASE: ${{ github.sha }}
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      target: ${{ steps.look.outputs.target }}
+      version: ${{ steps.look.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2 (Jan 2026)
+        with:
+          persist-credentials: false
+      - name: look for an update
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WANTED: ${{ inputs.target }}
+        run: ./.github/look.sh
+  update: # reads what others publish, so it can't write anything
+    name: update ${{ needs.look.outputs.target }} to ${{ needs.look.outputs.version }}
+    needs: look
+    if: needs.look.outputs.target != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      title: ${{ steps.update.outputs.title }}
+      body: ${{ steps.update.outputs.body }}
+      file: ${{ steps.file.outputs.file }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2 (Jan 2026)
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22 (Mar 2026)
+      - name: update
+        id: update
+        env:
+          TARGET: ${{ needs.look.outputs.target }}
+        run: ./update.sh "$TARGET"
+      - name: hand over the updated file
+        id: file
+        env:
+          FILE: ${{ needs.look.outputs.target == 'nixpkgs' && 'flake.lock' || 'pins.nix' }}
+        run: |
+          file=$(base64 -w 0 "$FILE")
+          printf 'file=%s\n' "$file" >>"$GITHUB_OUTPUT"
+  propose:
+    needs: [look, update]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      number: ${{ steps.propose.outputs.number }}
+      sha: ${{ steps.propose.outputs.sha }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2 (Jan 2026)
+        with:
+          persist-credentials: false
+      - name: open, update or close the pull request
+        id: propose
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TARGET: ${{ needs.look.outputs.target }}
+          TITLE: ${{ needs.update.outputs.title }}
+          BODY: ${{ needs.update.outputs.body }}
+          FILE: ${{ needs.update.outputs.file }}
+        run: ./.github/propose.sh
+  check:
+    needs: propose
+    if: needs.propose.outputs.number != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/check.yml # zizmor: ignore[self-repository] actionlint rejects the new syntax
+    with:
+      ref: ${{ needs.propose.outputs.sha }}
+  land:
+    needs: [look, propose, check]
+    if: ${{ !cancelled() && needs.propose.outputs.number != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2 (Jan 2026)
+        with:
+          persist-credentials: false
+      - name: land on latest or main if every check passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TARGET: ${{ needs.look.outputs.target }}
+          RESULT: ${{ needs.check.result }}
+          SHA: ${{ needs.propose.outputs.sha }}
+          PR: ${{ needs.propose.outputs.number }}
+        run: ./.github/land.sh

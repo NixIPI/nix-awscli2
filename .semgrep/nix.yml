@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jaxxen
+
+rules:
+  - id: no-settings-for-others
+    languages: [regex]
+    severity: ERROR
+    message: nixConfig would change the settings, and the trusted caches, of everyone who uses the flake.
+    pattern-regex: \bnixConfig\b
+
+  - id: only-pinned-fetches
+    languages: [regex]
+    severity: ERROR
+    message: Everything comes through fetchurl or fetchFromGitHub, with a hash from pins.nix.
+    pattern-regex: builtins\.(fetch\w*|getFlake|getEnv|currentTime|exec|storePath)|\b(fetchgit|fetchzip|fetchhg|fetchsvn|fetchpatch|fetchPypi|requireFile)\b
+
+  - id: no-made-up-hashes
+    languages: [regex]
+    severity: ERROR
+    message: A hash that isn't of anything.
+    pattern-regex: \bfakeHash\b|\bfakeSha256\b|[hH]ash\s*=\s*""
+
+  - id: stays-in-the-sandbox
+    languages: [regex]
+    severity: ERROR
+    message: Opens the build sandbox.
+    pattern-regex: __noChroot|__impure\b|__impureHostDeps|impureEnvVars|[sS]andboxProfile
+
+  - id: tests-stay-on
+    languages: [regex]
+    severity: ERROR
+    message: Leaves out tests. Give a test what it needs instead.
+    pattern-regex: disabledTest\w*|--deselect\b|--ignore(-glob)?\b|\s-k\s
+
+  - id: only-nixpkgs
+    languages: [regex]
+    severity: ERROR
+    message: nixpkgs is the only input. Another one could change what everyone gets.
+    pattern-regex: \.url\s*=\s*"(?!github:(nixos/nixpkgs/nixos-unstable|jaxxen-dev/nix-awscli2)")

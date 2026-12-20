@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jaxxen
+# What review found that a person looked at and accepted. ./update.sh reviewed writes it
+
