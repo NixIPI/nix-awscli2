@@ -75,9 +75,10 @@ nix run github:jaxxen-dev/nix-awscli2 -- --version
 | `macos` | once `main` has it and it passes on macOS | Linux and macOS | `github:jaxxen-dev/nix-awscli2/macos` |
 
 `main` and `latest` pass the same checks. The wait is for what those can't see: most attacks on open
-source packages are found by others within days[^wait]. Since AWS often releases on a Friday, 72
-hours is also what it takes for every release to go through a whole working day first. Use `latest`
-if you need new commands the day they come out.
+source packages are found by others within days, as
+[this survey of ten](https://blog.yossarian.net/2025/11/21/We-should-all-be-using-dependency-cooldowns)
+shows. Since AWS often releases on a Friday, 72 hours is also what it takes for every release to go
+through a whole working day first. Use `latest` if you need new commands the day they come out.
 
 The other two branches have the package for macOS as well, but nothing has tested it there yet.
 
@@ -186,7 +187,9 @@ nix flake check github:jaxxen-dev/nix-awscli2 -L --max-jobs 1
 - It's only tested with nixos-unstable. Your nixpkgs only provides Python, the compilers and system
   libraries, so others are likely to work, as long as their Python is one that the CLI supports.
 - The libraries get their security fixes when AWS updates them, not when nixpkgs does.
-- It only follows v2[^v2], so updating never moves you to a new major version[^v3].
+- It only follows v2, so updating never moves you to a new major version. When AWS releases v3, this
+  repository keeps updating `awscli2`, and is only archived once AWS drops support for v2. `awscli3`
+  will get a new, very similar repository of its own.
 - Only bash and zsh get completion, as in nixpkgs.
 
 ---
@@ -209,9 +212,3 @@ with a summary to paste into a pull request. Stage new files first: Nix doesn't 
 | `./update.sh nixpkgs` | Updates nixpkgs |
 | `./update.sh reviewed` | Accepts what `review` finds in the newest release |
 | `./update.sh due` | Only says what there is to update |
-
-[^wait]: See this
-    [survey of ten of them](https://blog.yossarian.net/2025/11/21/We-should-all-be-using-dependency-cooldowns).
-[^v2]: When AWS releases v3, this repository keeps updating `awscli2`. It will only be archived once
-    AWS drops support for v2.
-[^v3]: `awscli3` will get a new, very similar repository of its own.
