@@ -2,12 +2,10 @@
 # Copyright (C) 2026 Jaxxen
 
 name: macos
-on:
-  push:
-    branches: [main]
-  workflow_dispatch: # land.sh uses this, since what GitHub's own token pushes starts nothing
+on: # never on push, or GitHub lists it with the checks of main's commit
+  workflow_dispatch: # land.sh uses this
   schedule:
-    - cron: '43 22 * * *' # every day, for a commit that was missed or that failed
+    - cron: '43 22 * * *' # every day, for what a person pushed and for a commit that failed
 permissions: {}
 concurrency: # one at a time, where only the newest commit waits
   group: macos

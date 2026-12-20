@@ -91,11 +91,13 @@ on `main` that started it:
 5. `land` checks the commit and its age once more and fast-forwards the branch
    to it. Never replace that with a merge or a squash: they'd make a commit
    nothing tested, with other authorship. If `main` moved during the checks, the
-   next run starts over. After moving `main`, it starts `macos.yml` itself,
-   since a push with `GITHUB_TOKEN` doesn't start any workflow.
+   next run starts over. After moving `main`, it starts `macos.yml`.
 
-`macos.yml` runs on every push to `main`, when `land` starts it, and once a day
-for a commit that was missed or that failed. It's a workflow of its own because
+`macos.yml` runs when `land` starts it, and once a day for what a person pushed
+and for a commit that failed. `gh workflow run macos.yml` doesn't wait for that.
+Never start it on a push: GitHub lists what a push started with the checks of
+that commit, where a failure on macOS looks like one of `main`. What a schedule,
+`land` or a person started isn't listed. It's a workflow of its own because
 `update.yml` does nothing while an earlier run of it is still working.
 
 A failed check leaves the pull request open and the run red. The second try is

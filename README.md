@@ -119,9 +119,9 @@ When a release's turn comes on `main`, everything is looked up, downloaded and c
 that AWS has withdrawn by then, or that needs a library PyPI has removed or quarantined, never gets
 there. `latest` goes back to the newest release that AWS still offers.
 
-Whenever `main` moves, the [macos workflow](.github/workflows/macos.yml) tests it on aarch64 macOS,
-and moves `macos` to the same commit if everything passes. If something fails, `macos` stays at the
-last commit that worked, and the test is repeated once a day. Linux never waits for it.
+The [macos workflow](.github/workflows/macos.yml) tests `main` on aarch64 macOS after every update
+and once a day, and moves `macos` to the same commit if everything passes. If something fails,
+`macos` stays at the last commit that worked until a later test passes. Linux never waits for it.
 
 No branch is ever rewritten, so the commit in your `flake.lock` stays available.
 
