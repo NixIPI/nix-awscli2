@@ -22,7 +22,7 @@
   };
   awscrtTree = {
     version = "0.38.1";
-    hash = "sha256-+VBuXnI00P9Tos+5nALXIs/Nly8fjiKx6YQsEHB7+MM=";
+    hash = "sha256-yHo4equltzUgOnmjngGcLtLNIq7xs8GmgW4pxffTFJA=";
   };
   libraries = {
     awscrt = {

@@ -7,8 +7,18 @@ set -euo pipefail
 port=$((20000 + RANDOM % 20000))
 endpoint=https://localhost:$port
 
-openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=localhost' \
-  -addext 'subjectAltName=DNS:localhost' -keyout key.pem -out cert.pem 2>/dev/null
+# On macOS, awscrt leaves certificates to Apple's TLS, which only takes ones made for servers
+certificate() {
+  openssl req -x509 -newkey rsa:2048 -nodes -days 2 -config /dev/null "$@" 2>/dev/null
+}
+certificate -subj '/CN=Test CA' -addext 'basicConstraints=critical,CA:TRUE' \
+  -addext 'keyUsage=critical,keyCertSign' -addext 'subjectKeyIdentifier=hash' \
+  -keyout ca-key.pem -out ca.pem
+certificate -subj '/CN=localhost' -CA ca.pem -CAkey ca-key.pem \
+  -addext 'basicConstraints=critical,CA:FALSE' -addext 'keyUsage=critical,digitalSignature' \
+  -addext 'extendedKeyUsage=serverAuth' -addext 'subjectAltName=DNS:localhost' \
+  -addext 'subjectKeyIdentifier=hash' -addext 'authorityKeyIdentifier=keyid' \
+  -keyout key.pem -out cert.pem
 
 mkdir server sidecar
 versitygw --port "localhost:$port" --cert "$PWD/cert.pem" --key "$PWD/key.pem" \
@@ -30,7 +40,7 @@ s3() {
 
 aws configure set s3.addressing_style path
 for _ in $(seq 60); do
-  if SSL_CERT_FILE=$PWD/cert.pem s3 ls >/dev/null 2>&1; then
+  if SSL_CERT_FILE=$PWD/ca.pem s3 ls >/dev/null 2>&1; then
     break
   fi
   sleep 1
@@ -44,7 +54,7 @@ for client in classic crt; do
   echo "» $client"
   aws configure set s3.preferred_transfer_client "$client"
 
-  SSL_CERT_FILE=$PWD/cert.pem s3 mb "s3://$client"
+  SSL_CERT_FILE=$PWD/ca.pem s3 mb "s3://$client"
   if AWS_MAX_ATTEMPTS=1 s3 cp tree/small "s3://$client/untrusted" 2>error.txt; then
     echo "$client accepted a certificate it can't trust" >&2
     exit 1
@@ -52,7 +62,7 @@ for client in classic crt; do
   grep -iE 'certificate|TLS' error.txt
 
   (
-    export SSL_CERT_FILE=$PWD/cert.pem
+    export SSL_CERT_FILE=$PWD/ca.pem
     s3 cp --no-progress tree/large "s3://$client/large"
     s3 cp --no-progress "s3://$client/large" large
     cmp tree/large large

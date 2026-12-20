@@ -11,6 +11,15 @@ for library in $libraries; do
   packages+=(".#awscli2.libraries.$library")
 done
 
-nix build "${packages[@]}" --no-link
+system=$(nix eval --impure --raw --expr builtins.currentSystem)
+names=$(nix eval --raw ".#checks.$system.signed.sources" --apply 'all: toString (builtins.attrNames all)')
+sources=()
+for name in $names; do
+  sources+=(".#checks.$system.signed.sources.$name")
+done
+
+nix build "${sources[@]}" "${packages[@]}" --no-link
+nix build "${sources[@]}" --no-link --rebuild --keep-going
+echo "✓ ${#sources[@]} downloads have the same hash when they aren't in the store yet"
 nix build "${packages[@]}" --no-link --rebuild --max-jobs 1 --keep-going
 echo "✓ ${#packages[@]} packages came out bit for bit the same"

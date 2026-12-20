@@ -190,14 +190,19 @@ sandboxed checks.
 - `installed`, `blackbox`: the CLI's own tests, against the installed package.
 - `override`: `awscli2.override` with another Python.
 - `cli`, `completion`, `s3`: the scripts in `tests/`, offline. `s3` runs both
-  transfer clients against `versitygw` over TLS.
+  transfer clients against `versitygw` over TLS. Its certificate has to meet
+  [Apple's requirements](https://support.apple.com/en-us/103769), since awscrt
+  uses Apple's TLS on macOS.
 - `signed`, `compiled`, `review`, `behavior`: the supply chain.
 - `attacks`, `workflow`: whether the supply chain's checks, and the scripts that
   land updates, notice an attack.
 - `lint`: the linters. `check.yml` also runs gitleaks over the git history,
   which the sandbox can't see.
 - `tests/reproducible.sh`: builds the package and its libraries again, which has
-  to give the same bits.
+  to give the same bits. It also repeats every download, since Nix skips one
+  when the store already has a file with that hash. A pin that only worked on
+  the machine that made it fails there. A new source goes in `sources` in
+  `tests/default.nix`.
 - `tests/commands.sh`: the `nix` commands, a flake that uses this one, the
   README's NixOS configuration, and a request to AWS. It's the only test that
   runs the CLI outside the sandbox, so it waits for the supply chain's checks to

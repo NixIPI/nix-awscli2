@@ -33,8 +33,8 @@ jobs:
       - name: evaluate (every system)
         run: nix flake check --all-systems --no-build
       - name: flake check (package + tests + supply chain + lint)
-        run: nix flake check -L --max-jobs 1
-      - name: reproducible (every build again)
+        run: nix flake check -L --max-jobs 1 --keep-going
+      - name: reproducible (every download and build again)
         if: runner.os == 'Linux'
         run: ./tests/reproducible.sh
       - name: secrets in the git history (gitleaks)

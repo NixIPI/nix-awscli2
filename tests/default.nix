@@ -127,6 +127,27 @@ let
     inherit (pins.awscrtTree) hash;
   };
 
+  previous = fetchFromGitHub {
+    owner = "aws";
+    repo = "aws-cli";
+    tag = pins.previous.version;
+    inherit (pins.previous) hash;
+  };
+
+  # Every download, for reproducible.sh to repeat. Nix doesn't when it already has a file with that hash
+  sources =
+    lib.mapAttrs (_: pin: fetchurl { inherit (pin) url hash; }) (
+      pins.libraries // pins.build // pins.test
+    )
+    // {
+      inherit awscrtTree previous;
+      cli = awscli2.src;
+      installer-x86_64 = installer "x86_64" "hash";
+      installer-x86_64-signature = installer "x86_64" "signature";
+      installer-aarch64 = installer "aarch64" "hash";
+      installer-aarch64-signature = installer "aarch64" "signature";
+    };
+
   reviewWith =
     option:
     runCommand "awscli2-review${option}"
@@ -135,12 +156,7 @@ let
           python3
           pkgs.semgrep
         ];
-        previous = fetchFromGitHub {
-          owner = "aws";
-          repo = "aws-cli";
-          tag = pins.previous.version;
-          inherit (pins.previous) hash;
-        };
+        inherit previous;
         env.SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
       }
       ''
@@ -206,7 +222,10 @@ in
           --source ${awscli2.src} --package ${awscli2} --system-ca ${../system-ca.py} \
           --certificates ${awscli2.certificates} --pins $pinsPath ${librariesToCheck}
         touch $out
-      '';
+      ''
+    // {
+      inherit sources;
+    };
 }
 // lib.optionalAttrs hostPlatform.isLinux {
   compiled =

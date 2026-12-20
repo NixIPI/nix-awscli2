@@ -127,7 +127,7 @@ if [ -z "${NIX_AWSCLI2_UPDATE_SHELL:-}" ]; then
   rm -rf "$tmp"
   NIX_AWSCLI2_UPDATE_SHELL=1 exec nix shell --inputs-from . \
     nixpkgs#bash nixpkgs#coreutils nixpkgs#curl nixpkgs#findutils nixpkgs#gawk nixpkgs#git \
-    nixpkgs#gnugrep nixpkgs#gnused nixpkgs#jq \
+    nixpkgs#gnugrep nixpkgs#gnused nixpkgs#jq nixpkgs#nix-prefetch-git \
     -c "$PWD/update.sh" "$@"
 fi
 shopt -s inherit_errexit
@@ -325,8 +325,9 @@ awscrt=$(jq -r .awscrt.version <<<"$libraries")
 awscrt_tree=$(jq .awscrtTree <<<"$pins")
 old_awscrt=$(jq -r .version <<<"$awscrt_tree")
 if [ "$awscrt" != "$old_awscrt" ]; then
-  git_tree="git+https://github.com/awslabs/aws-crt-python?ref=refs/tags/v$awscrt&submodules=1&shallow=1"
-  awscrt_tree=$(nix flake prefetch --json "$git_tree" | jq --arg version "$awscrt" '{$version, hash}')
+  # nix flake prefetch leaves out git's line ending settings, so it wouldn't get what the build does
+  awscrt_tree=$(nix-prefetch-git --quiet --url https://github.com/awslabs/aws-crt-python \
+    --rev "refs/tags/v$awscrt" --fetch-submodules | jq --arg version "$awscrt" '{$version, hash}')
 fi
 
 installers='{}'
