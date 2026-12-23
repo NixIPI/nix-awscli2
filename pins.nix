@@ -4,20 +4,20 @@
 */
 
 {
-  version = "2.44.5";
-  hash = "sha256-XYDZN1/WvWdbJzcIMR+z7gkXNIy8ziszWyFK8zZ+gik=";
+  version = "2.44.8";
+  hash = "sha256-VsM7YK68gJ/LIIrzrgc5iC7BDrgLOJrsOqI4k5XG6BI=";
   previous = {
-    version = "2.44.4";
-    hash = "sha256-MkFCpYl0GfilHO/M/fgCkqlI58E/LZSZ9tZwl8mL3t8=";
+    version = "2.44.5";
+    hash = "sha256-XYDZN1/WvWdbJzcIMR+z7gkXNIy8ziszWyFK8zZ+gik=";
   };
   installers = {
     x86_64 = {
-      hash = "sha256-OoKsrDH5j02J4JrJ0s7RDsIaEJJgjUM/W0lJusJoiqU=";
-      signature = "sha256-n/XMSAxRrKgj6xgMMOelR2yRCzoBMAztUw/xjHr9Too=";
+      hash = "sha256-Jrz4DdSkLqRBtNDmqZO8UXgU5Koq9W2blDmWFIy+rjI=";
+      signature = "sha256-W/qd6kFzTNB9AnU+lGruudiXT6eFJzHOWiN/6Xt7ShY=";
     };
     aarch64 = {
-      hash = "sha256-awaJfeaDrAl3frlvixpYNPvxaoFPmoHe4juplg9DcCs=";
-      signature = "sha256-HbmQ+PbYHyjh5bdzfANVBRtyhB4iFFEce38tKOy+zQM=";
+      hash = "sha256-YxBUj6lOkL+ip4lJXYQQdqWZeuSE7eZ9yonH5kmo40g=";
+      signature = "sha256-C2LJMucvIl6KOoY+Ss36/3qp6nnsglg5DPGb0AEtZaY=";
     };
   };
   awscrtTree = {
