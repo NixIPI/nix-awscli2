@@ -36,4 +36,4 @@ rules:
     languages: [regex]
     severity: ERROR
     message: nixpkgs is the only input. Another one could change what everyone gets.
-    pattern-regex: \.url\s*=\s*"(?!github:(nixos/nixpkgs/nixos-unstable|jaxxen-dev/nix-awscli2)")
+    pattern-regex: \.url\s*=\s*"(?!github:(nixos/nixpkgs/nixos-unstable|nixipi/nix-awscli2)")

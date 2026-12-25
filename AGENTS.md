@@ -103,8 +103,10 @@ that commit, where a failure on macOS looks like one of `main`. What a schedule,
 A failed check leaves the pull request open and the run red. The second try is
 enough when the failure was the network's.
 
-The repository needs one setting for this, under Settings, Actions, General:
-"Allow GitHub Actions to create and approve pull requests".
+The repository needs one setting for this, "Allow GitHub Actions to create and
+approve pull requests", which its organization has to allow too. Both are
+managed outside this repository, with the rest of its settings, and a change on
+github.com gets undone: ask the user for one.
 
 A change that makes updates need a person more often is a regression: prefer
 following upstream in `update.sh` over a pin or a list kept by hand.
@@ -291,7 +293,7 @@ or changing any SPDX block or annotation.
 
 ## Hosting
 
-`github.com/jaxxen-dev/nix-awscli2` is canonical. Every hosting step, from
+`github.com/nixipi/nix-awscli2` is canonical. Every hosting step, from
 pushing to pull requests, their comments and the repository's secrets, is
 outward-facing and is confirmed with the user first. The updates `update.yml`
 lands on its own are the exception.

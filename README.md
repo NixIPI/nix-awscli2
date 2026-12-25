@@ -4,7 +4,7 @@
 
 # nix-awscli2
 
-[![check](https://github.com/jaxxen-dev/nix-awscli2/actions/workflows/check.yml/badge.svg)](https://github.com/jaxxen-dev/nix-awscli2/actions/workflows/check.yml)
+[![check](https://github.com/nixipi/nix-awscli2/actions/workflows/check.yml/badge.svg)](https://github.com/nixipi/nix-awscli2/actions/workflows/check.yml)
 
 **The latest AWS CLI v2 for Nix.** nixpkgs' `awscli2` often trails the AWS CLI by weeks or months,
 and new commands and services only reach it when it catches up. This flake's overlay replaces
@@ -24,7 +24,7 @@ Add the flake and its overlay, then use `awscli2` as usual:
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
     nix-awscli2 = {
-      url = "github:jaxxen-dev/nix-awscli2";
+      url = "github:nixipi/nix-awscli2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -63,16 +63,16 @@ nix-awscli2.packages.${system}.awscli2
 Or run it without installing anything:
 
 ```bash
-nix run github:jaxxen-dev/nix-awscli2 -- --version
+nix run github:nixipi/nix-awscli2 -- --version
 ```
 
 ### Which branch
 
 | Branch | Gets a release | Tested on | URL |
 | --- | --- | --- | --- |
-| `main` | 72 hours after AWS signed it | Linux | `github:jaxxen-dev/nix-awscli2` |
-| `latest` | as soon as it passes the checks | Linux | `github:jaxxen-dev/nix-awscli2/latest` |
-| `macos` | once `main` has it and it passes on macOS | Linux and macOS | `github:jaxxen-dev/nix-awscli2/macos` |
+| `main` | 72 hours after AWS signed it | Linux | `github:nixipi/nix-awscli2` |
+| `latest` | as soon as it passes the checks | Linux | `github:nixipi/nix-awscli2/latest` |
+| `macos` | once `main` has it and it passes on macOS | Linux and macOS | `github:nixipi/nix-awscli2/macos` |
 
 `main` and `latest` pass the same checks. The wait is for what those can't see: most attacks on open
 source packages are found by others within days, as
@@ -163,7 +163,7 @@ from May to December 2026, so about one a month waits for somebody to look at it
 To check all of this on your own machine:
 
 ```bash
-nix flake check github:jaxxen-dev/nix-awscli2 -L --max-jobs 1
+nix flake check github:nixipi/nix-awscli2 -L --max-jobs 1
 ```
 
 ### Other tests

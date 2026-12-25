@@ -4,7 +4,7 @@
 */
 
 {
-  inputs.nix-awscli2.url = "github:jaxxen-dev/nix-awscli2";
+  inputs.nix-awscli2.url = "github:nixipi/nix-awscli2";
 
   outputs =
     { nix-awscli2, ... }:
