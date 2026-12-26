@@ -189,6 +189,9 @@ python3.pkgs.buildPythonApplication {
 
   pythonImportsCheck = [ "awscli" ];
 
+  # The Python project is called awscli, not awscli2
+  dontCheckPythonMetadata = true;
+
   nativeInstallCheckInputs = [ versionCheckHook ];
 
   passthru = {
